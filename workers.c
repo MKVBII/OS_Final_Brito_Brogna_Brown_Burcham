@@ -74,7 +74,7 @@ int queue_push(Order *o)
 
 void queue_requeue(Order *o)
 {
-    if (enqueue_internal(o, 1) != 0) {
+    if (enqueue_internal(o, 0) != 0) {
         // If shutting down while requeuing, clean up memory
         free(o);
     }
