@@ -63,7 +63,7 @@ static int enqueue_internal(Order *o, int front_priority, int is_requeue)
     }
 
     if (front_priority && queue_count > 0) {
-        // Shift right to place requeued RR slice at the front
+        // Shift right to place requeued slice at the front
         memmove(&order_queue[1], &order_queue[0], (size_t)queue_count * sizeof(Order *));
         order_queue[0] = o;
     } else {
