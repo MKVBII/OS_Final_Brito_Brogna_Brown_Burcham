@@ -1,7 +1,0 @@
-# test store 2: 3 good orders + 2 bad ones (9 forklifts / 9 bins, warehouse owns 3 / 4)
-# delay_ms prio forklifts docks dock_first item:qty ...
-0 S 1 1 1 1:1
-0 S 9 1 0 4:1
-3 E 1 1 1 4:4
-0 S 1 1 1 3:2
-0 S 1 1 0 bins=9 5:1
