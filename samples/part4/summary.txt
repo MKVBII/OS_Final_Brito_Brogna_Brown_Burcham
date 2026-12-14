@@ -1,0 +1,22 @@
+Part 4 results  (2026-12-13_213428)  equipment: 2 forklifts, 2 docks, 3 bins, 4 workers
+Each group = every scheduler x cache x trial combination for that workload + mode
+
+workload  mode      runs completed  frozen  timeout avg_runtime deadlocks recoveries  aborts bankers_den avg_gear_ms audit_ok
+small     none        12        12       0        0       0.21s         0          0       0           0         6.8    12/12
+small     prevent     12        12       0        0       0.21s         0          0       0           0         7.5    12/12
+small     avoid       12        12       0        0       0.21s         0          0       0           0         7.0    12/12
+small     detect      12        12       0        0       0.21s         0          0       0           0         6.9    12/12
+large     none        12         0      12        0       0.00s        12          0       0           0        15.7    12/12
+large     prevent     12        12       0        0       2.60s         0          0       0           0        22.3    12/12
+large     avoid       12        12       0        0       3.02s         0          0       0         368        19.1    12/12
+large     detect      12        12       0        0      10.04s       421        421       0           0        54.8    12/12
+deadlock  none        12         0      12        0       0.00s        12          0       0           0         0.4    12/12
+deadlock  prevent     12        12       0        0       0.25s         0          0       0           0         8.2    12/12
+deadlock  avoid       12        12       0        0       0.24s         0          0       0          40         5.5    12/12
+deadlock  detect      12        12       0        0       0.83s        35         35       0           0        39.9    12/12
+
+completed = every order finished (DONE or REJECTED) before the timeout
+frozen    = deadlocked and never recovered; stopped with SIGINT after 8s (none) / 60s
+timeout   = still making progress when stopped after 60s (not a deadlock)
+avg_runtime is over completed runs only
+audit_ok  = inventory audit PASS (no lost updates) out of runs

@@ -1,0 +1,96 @@
+##### run start: mode=none forklifts=2 docks=2 bins=3 recovery=rollback #####
+=== DEADLOCK #1 at t=0.250s (mode=none) ===
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      1000   1,0,0         bin          YES
+  W1      2000   0,1,1         forklift     YES
+  W2      3000   1,0,1         dock         YES
+  W3      4000   0,1,1         forklift     YES
+  Wait-for edges:  W0->W1(B)  W0->W2(B)  W0->W3(B)  W1->W0(F)  W1->W2(F)  W2->W1(D)  W2->W3(D)  W3->W0(F)  W3->W2(F)
+  Cycle     : W0 -> W1 -> W0
+  No recovery (mode none)
+
+##### run start: mode=detect forklifts=2 docks=2 bins=3 recovery=rollback #####
+=== DEADLOCK #1 at t=0.250s (mode=detect) ===
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      3000   1,0,1         dock         YES
+  W1      2000   0,1,1         forklift     YES
+  W2      1000   1,0,1         dock         YES
+  W3      4000   0,1,0         bin          YES
+  Wait-for edges:  W0->W1(D)  W0->W3(D)  W1->W0(F)  W1->W2(F)  W2->W1(D)  W2->W3(D)  W3->W0(B)  W3->W1(B)  W3->W2(B)
+  Cycle     : W0 -> W1 -> W0
+  Victim    : W3 (order 4000, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+=== DEADLOCK #2 at t=0.501s (mode=detect) ===
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      3001   1,0,1         dock         YES
+  W1      1001   1,0,0         bin          YES
+  W2      2001   0,1,1         forklift     YES
+  W3      4000   0,1,1         forklift     YES
+  Wait-for edges:  W0->W2(D)  W0->W3(D)  W1->W0(B)  W1->W2(B)  W1->W3(B)  W2->W0(F)  W2->W1(F)  W3->W0(F)  W3->W1(F)
+  Cycle     : W0 -> W2 -> W0
+  Victim    : W1 (order 1001, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+=== DEADLOCK #3 at t=0.751s (mode=detect) ===
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      1003   1,0,1         dock         YES
+  W1      1001   1,0,1         dock         YES
+  W2      4001   0,1,1         forklift     YES
+  W3      2003   0,1,0         bin          YES
+  Wait-for edges:  W0->W2(D)  W0->W3(D)  W1->W2(D)  W1->W3(D)  W2->W0(F)  W2->W1(F)  W3->W0(B)  W3->W1(B)  W3->W2(B)
+  Cycle     : W0 -> W2 -> W0
+  Victim    : W3 (order 2003, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+=== DEADLOCK #4 at t=1.001s (mode=detect) ===
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      3003   1,0,1         dock         YES
+  W1      2004   0,1,0         bin          YES
+  W2      1004   1,0,1         dock         YES
+  W3      2003   0,1,1         forklift     YES
+  Wait-for edges:  W0->W1(D)  W0->W3(D)  W1->W0(B)  W1->W2(B)  W1->W3(B)  W2->W1(D)  W2->W3(D)  W3->W0(F)  W3->W2(F)
+  Cycle     : W0 -> W1 -> W0
+  Victim    : W1 (order 2004, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+=== DEADLOCK #5 at t=1.251s (mode=detect) ===
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      2007   0,1,0         bin          YES
+  W1      3005   1,0,1         dock         YES
+  W2      1006   1,0,1         dock         YES
+  W3      4003   0,1,1         forklift     YES
+  Wait-for edges:  W0->W1(B)  W0->W2(B)  W0->W3(B)  W1->W0(D)  W1->W3(D)  W2->W0(D)  W2->W3(D)  W3->W1(F)  W3->W2(F)
+  Cycle     : W0 -> W1 -> W0
+  Victim    : W0 (order 2007, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+=== DEADLOCK #6 at t=1.502s (mode=detect) ===
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      2007   0,1,1         forklift     YES
+  W1      1007   1,0,1         dock         YES
+  W2      2009   0,1,1         forklift     YES
+  W3      1008   1,0,0         bin          YES
+  Wait-for edges:  W0->W1(F)  W0->W3(F)  W1->W0(D)  W1->W2(D)  W2->W1(F)  W2->W3(F)  W3->W0(B)  W3->W1(B)  W3->W2(B)
+  Cycle     : W0 -> W1 -> W0
+  Victim    : W1 (order 1007, cost 20) -> ROLLBACK (gear returned, order requeued)
+
+=== DEADLOCK #7 at t=1.752s (mode=detect) ===
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      4006   0,1,1         forklift     YES
+  W1      1009   1,0,1         dock         YES
+  W2      3009   1,0,1         dock         YES
+  W3      4007   0,1,0         bin          YES
+  Wait-for edges:  W0->W1(F)  W0->W2(F)  W1->W0(D)  W1->W3(D)  W2->W0(D)  W2->W3(D)  W3->W0(B)  W3->W1(B)  W3->W2(B)
+  Cycle     : W0 -> W1 -> W0
+  Victim    : W0 (order 4006, cost 20) -> ROLLBACK (gear returned, order requeued)
+
+##### run start: mode=avoid forklifts=2 docks=2 bins=3 recovery=rollback #####
+##### run start: mode=avoid forklifts=2 docks=2 bins=3 recovery=rollback #####
+##### run start: mode=avoid forklifts=2 docks=2 bins=3 recovery=rollback #####
+##### run start: mode=avoid forklifts=2 docks=2 bins=3 recovery=rollback #####
+##### run start: mode=avoid forklifts=2 docks=2 bins=3 recovery=rollback #####
+##### run start: mode=prevent forklifts=2 docks=2 bins=3 recovery=rollback #####

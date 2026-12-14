@@ -15,8 +15,15 @@
 #include <string.h>
 #include <unistd.h>
 
-/* ---- Bounded Buffer Order Queue ---- */
-static Order          *order_queue[QUEUE_CAPACITY];
+/* ---- Bounded Buffer Order Queue ----
+ * New orders may fill QUEUE_CAPACITY slots. MAX_WORKERS extra slots are kept
+ * in reserve for orders a worker puts BACK (Round Robin slice or deadlock
+ * rollback). Workers are both consumers and producers of this queue: if a
+ * requeue had to wait for space, a full queue would leave every worker
+ * blocked waiting for another worker to pop (a deadlock found by the Part 4
+ * RR + large-workload test). Each worker holds at most one popped order, so
+ * the reserve can never run out and requeue never blocks. */
+static Order          *order_queue[QUEUE_CAPACITY + MAX_WORKERS];
 static int             queue_count   = 0;
 static int             queue_stopped = 0;
 static pthread_mutex_t queue_lock    = PTHREAD_MUTEX_INITIALIZER;
@@ -40,11 +47,13 @@ static long            units_backord    = 0;
  * Helper: insert an order into the queue array.
  * Returns 0 on success, -1 if queue is shutting down.
  */
-static int enqueue_internal(Order *o, int front_priority)
+static int enqueue_internal(Order *o, int front_priority, int is_requeue)
 {
     pthread_mutex_lock(&queue_lock);
 
-    while (queue_count >= QUEUE_CAPACITY && !queue_stopped) {
+    // New orders wait for a free slot; requeued orders use the reserve.
+    int limit = is_requeue ? QUEUE_CAPACITY + MAX_WORKERS : QUEUE_CAPACITY;
+    while (queue_count >= limit && !queue_stopped) {
         pthread_cond_wait(&not_full, &queue_lock);
     }
 
@@ -69,12 +78,12 @@ static int enqueue_internal(Order *o, int front_priority)
 
 int queue_push(Order *o)
 {
-    return enqueue_internal(o, 0);
+    return enqueue_internal(o, 0, 0);
 }
 
 void queue_requeue(Order *o)
 {
-    if (enqueue_internal(o, 0) != 0) {
+    if (enqueue_internal(o, 0, 1) != 0) {
         // If shutting down while requeuing, clean up memory
         free(o);
     }
@@ -106,7 +115,7 @@ Order *queue_pop(int worker_id)
     }
     order_queue[--queue_count] = NULL;
 
-    pthread_cond_signal(&not_full);
+    if (queue_count < QUEUE_CAPACITY) pthread_cond_signal(&not_full);
     pthread_mutex_unlock(&queue_lock);
     return chosen;
 }
@@ -198,14 +207,21 @@ static void *worker_main(void *arg)
         Order *o = queue_pop(worker_id);
         if (!o) break; // Shutdown signal received
 
-        // Acquire forklifts & docks from Part 4 Resource Manager
+        // Acquire forklifts, bins & docks from Part 4 Resource Manager
         int rm_rc = request_resources(worker_id, o);
-        if (rm_rc == -2) {
+        if (rm_rc == RM_SHUTDOWN) {
             // System is shutting down
             free(o);
             break;
         }
-        if (rm_rc == -1) {
+        if (rm_rc == RM_ABORTED) {
+            // Deadlock recovery cancelled this order; tell the store
+            log_event(who, "order %d ABORTED by deadlock recovery", o->order_id);
+            send_reply(o, MSG_REJECT);
+            free(o);
+            continue;
+        }
+        if (rm_rc == RM_ROLLED_BACK) {
             // Deadlock recovery rolled this order back; put it back in line
             o->rollbacks++;
             log_event(who, "order %d rolled back by deadlock recovery (total=%d)",

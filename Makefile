@@ -5,6 +5,9 @@
 #   make run               -> initialize inventory and run with default settings
 #   make test-workers      -> Part 2 test: stress-test thread pool & locks (should PASS)
 #   make test-workers-race -> Part 2 demo: run with --no-locks to show race condition (should FAIL)
+#   make demo-deadlock     -> Part 4 demo: trigger deadlock, detect+recover, then Banker's
+#   make test-deadlock     -> Part 4 test: deadlock workload under none/prevent/avoid/detect
+#   make test-all          -> Part 4 test: every sched x cache x deadlock combination
 #   make clean             -> delete compiled files and temp test workloads (keeps data/)
 
 CC = gcc
@@ -54,6 +57,17 @@ init_inventory.o: init_inventory.c common.h
 workers.o: workers.c common.h
 	$(CC) $(CFLAGS) -c workers.c
 
+# ---- Part 3 Object Files (Scheduling & Memory) ----
+scheduler.o: scheduler.c common.h
+	$(CC) $(CFLAGS) -c scheduler.c
+
+cache.o: cache.c common.h
+	$(CC) $(CFLAGS) -c cache.c
+
+# ---- Part 4 Object File (Deadlock) ----
+resources.o: resources.c common.h
+	$(CC) $(CFLAGS) -c resources.c
+
 # Build if needed, create default inventory, and run
 run: all
 	./init_inventory 200 500
@@ -94,9 +108,22 @@ test-workers-race: all gen_worker_workloads
 	./init_inventory 64 1000
 	./warehouse --stores 4 --workers 8 --workloads test_workloads --unit-us 1000 --no-locks --quiet
 
+# ---- Part 4: Deadlock & Testing ----
+# Live demo: deadlock happens -> detected -> recovered, then Banker's prevents it
+demo-deadlock: all
+	./tests/demo_deadlock.sh
+
+# Same deadlock-prone workload in all four deadlock modes (none times out on purpose)
+test-deadlock: all
+	./tests/run_all.sh --quick
+
+# Every policy combination (sched x cache x deadlock) on small/large/deadlock workloads
+test-all: all
+	./tests/run_all.sh
+
 # Delete build outputs and temp test workloads (leaving data/ folder alone)
 clean:
 	rm -f *.o warehouse store init_inventory
 	rm -rf test_workloads
 
-.PHONY: all run test-workers test-workers-race clean gen_worker_workloads
+.PHONY: all run test-workers test-workers-race clean gen_worker_workloads demo-deadlock test-deadlock test-all

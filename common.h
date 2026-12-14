@@ -26,10 +26,17 @@
 #define NUM_BINS              64    // number of warehouse shelves each has its own lock
 #define QUEUE_CAPACITY        64    // max number of orders that can wait in line at once
 #define DEFAULT_PORT          5050
-// The two kinds of shared equipment orders compete for (Part 4 manages these).
-#define NUM_RESOURCE_TYPES    2
+// The kinds of shared equipment orders compete for (Part 4 manages these).
+#define NUM_RESOURCE_TYPES    3
 #define RES_FORKLIFT          0
 #define RES_DOCK              1
+#define RES_BIN               2     // staging bins / totes an order is loaded into
+
+// Return codes of request_resources() (Part 4)
+#define RM_OK                 0     // got all the gear, go pick
+#define RM_ROLLED_BACK       -1     // deadlock victim: gear returned, requeue order
+#define RM_SHUTDOWN          -2     // warehouse is shutting down
+#define RM_ABORTED           -3     // deadlock victim: order cancelled (reject it)
 
 // How urgent an order is
 typedef enum {
@@ -71,6 +78,12 @@ typedef enum {
     DL_DETECT    // let it happen, notice it, then recover by rolling back
 } DeadlockMode;
 
+// What deadlock recovery does to the victim it picks (Part 4).
+typedef enum {
+    RECOVER_ROLLBACK, // give back its gear and put the order back in line
+    RECOVER_ABORT     // cancel the order (store receives MSG_REJECT)
+} RecoveryMode;
+
 /*
  * THE ORDER
  * This is the main "thing" flowing through the system.
@@ -87,6 +100,7 @@ typedef struct {
     int quantities[MAX_ITEMS_PER_ORDER];   // how many of each
     int forklifts_needed;                  // equipment this order needs at once ...
     int docks_needed;                      // ... (Part 4 hands these out)
+    int bins_needed;                       // staging bins (optional "bins=N" in workload)
     int dock_first;                        // 1 = this crew grabs a dock before a
                                            // forklift. Mixing both styles is exactly
                                            // what makes deadlock possible.
@@ -137,6 +151,9 @@ typedef struct {
     DeadlockMode deadlock;          // deadlock strategy
     int          total_forklifts;   // how many forklifts the warehouse owns
     int          total_docks;       // how many loading docks
+    int          total_bins;        // how many staging bins
+    RecoveryMode recovery;          // detect mode: rollback or abort the victim
+    int          detect_ms;         // how often the deadlock detector runs
     int          grab_us;           // delay between grabbing each piece of gear
     int          unit_us;           // time to pick ONE unit off a shelf
     int          pack_us;           // time to pack a finished order
@@ -168,6 +185,10 @@ typedef struct {
     long deadlocks_detected;  // how many times the detector found a cycle
     long recoveries;          // how many victims rolled back
     long unsafe_denials;      // Banker's: requests delayed because "unsafe"
+    long rollbacks;           // victims that gave gear back and were requeued
+    long aborts;              // victims whose order was cancelled
+    long block_events;        // times a worker had to wait for gear
+    double avg_block_ms;      // average length of those waits
 } RmStats;
 
 /*
@@ -225,8 +246,8 @@ void cache_report(FILE *out);
 
 // Part 4 : resources.c
 void rm_init(void);
-int  request_resources(int worker_id, const Order *o); // 0 ok, -1 rolled back,
-                                                       //  -2 shutting down
+int  request_resources(int worker_id, const Order *o); // RM_OK / RM_ROLLED_BACK /
+                                                       // RM_SHUTDOWN / RM_ABORTED
 void release_resources(int worker_id);
 void rm_start_detector(void);
 void rm_stop(void);

@@ -1,0 +1,47 @@
+
+*** DEADLOCK #1 DETECTED at t=0.25s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      4008   0,1,0         bin          YES
+  W1      3009   1,0,1         dock         YES
+  W2      3008   1,0,1         dock         YES
+  W3      4007   0,1,1         forklift     YES
+  Wait-for edges:  W0->W1(B)  W0->W2(B)  W0->W3(B)  W1->W0(D)  W1->W3(D)  W2->W0(D)  W2->W3(D)  W3->W1(F)  W3->W2(F)
+  Cycle     : W0 -> W1 -> W0
+  Mode 'none': no recovery. The warehouse is FROZEN (press Ctrl-C to stop).
+
+
+================ RUN SUMMARY ================
+Scheduling : FCFS
+Cache      : LRU with 4 frames
+Deadlock   : none  (forklifts=2, docks=2, bins=3)
+Processes  : 4 store(s), Threads: 4 worker(s)
+Runtime    : 8.00 s  (stopped by Ctrl-C)
+
+Scheduling results: 35 orders
+  Average wait       : 0.102 s (101.7 ms)
+  Average turnaround : 0.107 s (107.3 ms)
+  Average response   : 0.098 s (97.5 ms)
+  Maximum wait       : 0.171 s (171.1 ms)
+  Turnaround express/standard: 0.106 / 0.108 s
+  Throughput         : 167.869 orders/s
+
+Inventory page cache
+  Policy             : LRU
+  Frames             : 4
+  Accesses / hits    : 138 / 88
+  Misses / evictions : 50 / 46
+  Dirty writebacks   : 50
+  Hit rate           : 0.638 (63.8%)
+
+Deadlock management: mode=none  (forklifts=2, docks=2, bins=3)
+  Deadlocks detected : 1
+  Recoveries         : 0  (rollbacks=0, aborts=0)
+  Banker's denials   : 0  (requests delayed because unsafe)
+  Gear waits         : 49  (avg 5.3 ms blocked)
+Workers    : 4 threads | bin_locks=ON | packing_stations=2
+Throughput : 35 orders completed, 168 units picked, 0 units backordered
+Inv Audit  : expected_deducted=168 actual_deducted=168 negative_items=0 -> PASS (no race conditions)
+=============================================
+Run folder: reports/run_2026-12-13_213941_FCFS_LRU_none/  (summary.txt + orders.csv)
+Summary row added to results/summary.csv

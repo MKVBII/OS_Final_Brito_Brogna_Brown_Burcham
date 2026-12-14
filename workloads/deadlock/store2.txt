@@ -1,0 +1,14 @@
+# DEADLOCK-PRONE workload, store 2: every order needs 1 forklift,
+# 1 dock and 1 bin. This store's crews are DOCK-FIRST (dock -> bin -> forklift).
+# Stores 1&3 vs 2&4 grab in opposite orders and arrive together, so
+# with 2 forklifts / 2 docks / 3 bins a circular wait is very likely.
+1 E 1 1 1 bins=1 102:4 0:4 15:1
+1 E 1 1 1 bins=1 152:3
+4 E 1 1 1 bins=1 102:2 112:1 157:1
+4 S 1 1 1 bins=1 198:3 95:1
+1 S 1 1 1 bins=1 61:4 0:1
+5 E 1 1 1 bins=1 148:2
+1 E 1 1 1 bins=1 112:1 195:3 134:2
+3 S 1 1 1 bins=1 6:1 86:3 134:1
+1 E 1 1 1 bins=1 59:4 137:3
+4 E 1 1 1 bins=1 56:3

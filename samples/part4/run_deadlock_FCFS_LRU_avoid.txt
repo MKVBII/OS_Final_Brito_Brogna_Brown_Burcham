@@ -1,0 +1,35 @@
+
+================ RUN SUMMARY ================
+Scheduling : FCFS
+Cache      : LRU with 4 frames
+Deadlock   : avoid  (forklifts=2, docks=2, bins=3)
+Processes  : 4 store(s), Threads: 4 worker(s)
+Runtime    : 0.24 s
+
+Scheduling results: 40 orders
+  Average wait       : 0.104 s (104.4 ms)
+  Average turnaround : 0.110 s (110.1 ms)
+  Average response   : 0.100 s (100.3 ms)
+  Maximum wait       : 0.195 s (195.4 ms)
+  Turnaround express/standard: 0.109 / 0.111 s
+  Throughput         : 169.743 orders/s
+
+Inventory page cache
+  Policy             : LRU
+  Frames             : 4
+  Accesses / hits    : 156 / 105
+  Misses / evictions : 51 / 47
+  Dirty writebacks   : 51
+  Hit rate           : 0.673 (67.3%)
+
+Deadlock management: mode=avoid  (forklifts=2, docks=2, bins=3)
+  Deadlocks detected : 0
+  Recoveries         : 0  (rollbacks=0, aborts=0)
+  Banker's denials   : 2  (requests delayed because unsafe)
+  Gear waits         : 54  (avg 5.1 ms blocked)
+Workers    : 4 threads | bin_locks=ON | packing_stations=2
+Throughput : 40 orders completed, 195 units picked, 0 units backordered
+Inv Audit  : expected_deducted=195 actual_deducted=195 negative_items=0 -> PASS (no race conditions)
+=============================================
+Run folder: reports/run_2026-12-13_214105_FCFS_LRU_avoid/  (summary.txt + orders.csv)
+Summary row added to results/summary.csv
