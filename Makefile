@@ -117,6 +117,22 @@ demo-deadlock: all
 test-deadlock: all
 	./tests/run_all.sh --quick
 
+demo-rr-clock: all
+	test -f test_workloads/store1.txt || $(MAKE) gen_worker_workloads
+	./init_inventory 64 1000
+	./warehouse --stores 4 --workers 8 --workloads test_workloads --sched RR --quantum 8 --cache CLOCK --frames 2 --quiet
+
+
+demo-cache: all
+	test -f test_workloads/store1.txt || $(MAKE) gen_worker_workloads
+	./init_inventory 64 1000
+	./warehouse --stores 4 --workers 8 --workloads test_workloads --sched RR --quantum 8 --cache FIFO --frames 2 --quiet
+	./init_inventory 64 1000
+	./warehouse --stores 4 --workers 8 --workloads test_workloads --sched RR --quantum 8 --cache LRU --frames 2 --quiet
+	./init_inventory 64 1000
+	./warehouse --stores 4 --workers 8 --workloads test_workloads --sched RR --quantum 8 --cache CLOCK --frames 2 --quiet
+
+
 # Every policy combination (sched x cache x deadlock) on small/large/deadlock workloads
 test-all: all
 	./tests/run_all.sh
@@ -126,4 +142,4 @@ clean:
 	rm -f *.o warehouse store init_inventory
 	rm -rf test_workloads
 
-.PHONY: all run test-workers test-workers-race clean gen_worker_workloads demo-deadlock test-deadlock test-all
+.PHONY: all run test-workers test-workers-race clean gen_worker_workloads demo-deadlock test-deadlock demo-rr-clock demo-cache test-all
