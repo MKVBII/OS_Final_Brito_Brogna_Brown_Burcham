@@ -1,0 +1,171 @@
+
+==================================================================
+SETUP: the deadlock-prone workload
+==================================================================
+  4 stores x 10 orders. Every order needs 1 forklift + 1 bin + 1 dock.
+  Equipment: 2 forklifts, 2 docks, 3 bins, and 4 picker threads.
+  Stores 1 & 3 = normal crews     : forklift -> bin -> dock
+  Stores 2 & 4 = dock-first crews : dock -> bin -> forklift
+  Opposite grab order + hold-and-wait = circular wait.
+  store1| # DEADLOCK-PRONE workload, store 1: every order needs 1 forklift,
+  store1| # 1 dock and 1 bin. This store's crews are NORMAL (forklift -> bin -> dock).
+  store1| # Stores 1&3 vs 2&4 grab in opposite orders and arrive together, so
+  store1| # with 2 forklifts / 2 docks / 3 bins a circular wait is very likely.
+  store1| 1 E 1 1 0 bins=1 37:2 90:3
+  store1| 3 S 1 1 0 bins=1 121:4 72:3
+  store2| # DEADLOCK-PRONE workload, store 2: every order needs 1 forklift,
+  store2| # 1 dock and 1 bin. This store's crews are DOCK-FIRST (dock -> bin -> forklift).
+  store2| # Stores 1&3 vs 2&4 grab in opposite orders and arrive together, so
+  store2| # with 2 forklifts / 2 docks / 3 bins a circular wait is very likely.
+  store2| 1 E 1 1 1 bins=1 102:4 0:4 15:1
+  store2| 1 E 1 1 1 bins=1 152:3
+
+==================================================================
+ACT 1: --deadlock none  (no protection)
+==================================================================
+  The detector thread only REPORTS; nobody recovers. Auto-stop after 6 s.
+
+*** DEADLOCK #1 DETECTED at t=0.25s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      1000   1,0,0         bin          YES
+  W1      2000   0,1,1         forklift     YES
+  W2      3000   1,0,1         dock         YES
+  W3      4000   0,1,1         forklift     YES
+  Wait-for edges:  W0->W1(B)  W0->W2(B)  W0->W3(B)  W1->W0(F)  W1->W2(F)  W2->W1(D)  W2->W3(D)  W3->W0(F)  W3->W2(F)
+  Cycle     : W0 -> W1 -> W0
+  Mode 'none': no recovery. The warehouse is FROZEN (press Ctrl-C to stop).
+
+  | Runtime    : 6.00 s  (stopped by Ctrl-C)
+  | Scheduling results: 0 orders
+  |   Deadlocks detected : 1
+  |   Recoveries         : 0  (rollbacks=0, aborts=0)
+  |   Banker's denials   : 0  (requests delayed because unsafe)
+  |   Gear waits         : 0  (avg 0.0 ms blocked)
+  | Inv Audit  : expected_deducted=0 actual_deducted=0 negative_items=0 -> PASS (no race conditions)
+  -> FROZEN: the workers above are stuck forever; we had to Ctrl-C it.
+
+==================================================================
+ACT 2: --deadlock detect  (let it happen, detect, recover)
+==================================================================
+  Detector runs every 250 ms: detection algorithm -> wait-for graph ->
+  cycle -> cheapest victim gives back its gear and its order is requeued.
+
+*** DEADLOCK #1 DETECTED at t=0.25s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      3000   1,0,1         dock         YES
+  W1      2000   0,1,1         forklift     YES
+  W2      1000   1,0,1         dock         YES
+  W3      4000   0,1,0         bin          YES
+  Wait-for edges:  W0->W1(D)  W0->W3(D)  W1->W0(F)  W1->W2(F)  W2->W1(D)  W2->W3(D)  W3->W0(B)  W3->W1(B)  W3->W2(B)
+  Cycle     : W0 -> W1 -> W0
+  Recovery  : victim W3 (order 4000, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+
+*** DEADLOCK #2 DETECTED at t=0.50s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      3001   1,0,1         dock         YES
+  W1      1001   1,0,0         bin          YES
+  W2      2001   0,1,1         forklift     YES
+  W3      4000   0,1,1         forklift     YES
+  Wait-for edges:  W0->W2(D)  W0->W3(D)  W1->W0(B)  W1->W2(B)  W1->W3(B)  W2->W0(F)  W2->W1(F)  W3->W0(F)  W3->W1(F)
+  Cycle     : W0 -> W2 -> W0
+  Recovery  : victim W1 (order 1001, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+
+*** DEADLOCK #3 DETECTED at t=0.75s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      1003   1,0,1         dock         YES
+  W1      1001   1,0,1         dock         YES
+  W2      4001   0,1,1         forklift     YES
+  W3      2003   0,1,0         bin          YES
+  Wait-for edges:  W0->W2(D)  W0->W3(D)  W1->W2(D)  W1->W3(D)  W2->W0(F)  W2->W1(F)  W3->W0(B)  W3->W1(B)  W3->W2(B)
+  Cycle     : W0 -> W2 -> W0
+  Recovery  : victim W3 (order 2003, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+
+*** DEADLOCK #4 DETECTED at t=1.00s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      3003   1,0,1         dock         YES
+  W1      2004   0,1,0         bin          YES
+  W2      1004   1,0,1         dock         YES
+  W3      2003   0,1,1         forklift     YES
+  Wait-for edges:  W0->W1(D)  W0->W3(D)  W1->W0(B)  W1->W2(B)  W1->W3(B)  W2->W1(D)  W2->W3(D)  W3->W0(F)  W3->W2(F)
+  Cycle     : W0 -> W1 -> W0
+  Recovery  : victim W1 (order 2004, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+
+*** DEADLOCK #5 DETECTED at t=1.25s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      2007   0,1,0         bin          YES
+  W1      3005   1,0,1         dock         YES
+  W2      1006   1,0,1         dock         YES
+  W3      4003   0,1,1         forklift     YES
+  Wait-for edges:  W0->W1(B)  W0->W2(B)  W0->W3(B)  W1->W0(D)  W1->W3(D)  W2->W0(D)  W2->W3(D)  W3->W1(F)  W3->W2(F)
+  Cycle     : W0 -> W1 -> W0
+  Recovery  : victim W0 (order 2007, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+
+*** DEADLOCK #6 DETECTED at t=1.50s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      2007   0,1,1         forklift     YES
+  W1      1007   1,0,1         dock         YES
+  W2      2009   0,1,1         forklift     YES
+  W3      1008   1,0,0         bin          YES
+  Wait-for edges:  W0->W1(F)  W0->W3(F)  W1->W0(D)  W1->W2(D)  W2->W1(F)  W2->W3(F)  W3->W0(B)  W3->W1(B)  W3->W2(B)
+  Cycle     : W0 -> W1 -> W0
+  Recovery  : victim W1 (order 1007, cost 20) -> ROLLBACK (gear returned, order requeued)
+
+
+*** DEADLOCK #7 DETECTED at t=1.75s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      4006   0,1,1         forklift     YES
+  W1      1009   1,0,1         dock         YES
+  W2      3009   1,0,1         dock         YES
+  W3      4007   0,1,0         bin          YES
+  Wait-for edges:  W0->W1(F)  W0->W2(F)  W1->W0(D)  W1->W3(D)  W2->W0(D)  W2->W3(D)  W3->W0(B)  W3->W1(B)  W3->W2(B)
+  Cycle     : W0 -> W1 -> W0
+  Recovery  : victim W0 (order 4006, cost 20) -> ROLLBACK (gear returned, order requeued)
+
+  | Runtime    : 1.84 s
+  | Scheduling results: 40 orders
+  |   Deadlocks detected : 7
+  |   Recoveries         : 7  (rollbacks=7, aborts=0)
+  |   Banker's denials   : 0  (requests delayed because unsafe)
+  |   Gear waits         : 48  (avg 84.3 ms blocked)
+  | Inv Audit  : expected_deducted=195 actual_deducted=195 negative_items=0 -> PASS (no race conditions)
+  -> every order finished even though deadlocks happened.
+     Full dumps (allocation table, edges, cycle, victim): logs/deadlock.log
+
+==================================================================
+ACT 3: --deadlock avoid  (Banker's algorithm), 5 runs in a row
+==================================================================
+  Each order declares its max claim; a unit is granted only if the
+  resulting state is SAFE. Same workload, same equipment.
+  run 1: Scheduling results: 40 orders Deadlocks detected : 0     Banker's denials : 11
+  run 2: Scheduling results: 40 orders Deadlocks detected : 0     Banker's denials : 9
+  run 3: Scheduling results: 40 orders Deadlocks detected : 0     Banker's denials : 10
+  run 4: Scheduling results: 40 orders Deadlocks detected : 0     Banker's denials : 13
+  run 5: Scheduling results: 40 orders Deadlocks detected : 0     Banker's denials : 13
+  -> 0 deadlocks every time; unsafe requests were simply delayed.
+
+==================================================================
+ACT 4 (bonus): --deadlock prevent  (one global grab order)
+==================================================================
+  Every crew grabs forklift -> bin -> dock, so a cycle can't form.
+  | Runtime    : 0.73 s
+  | Scheduling results: 40 orders
+  |   Deadlocks detected : 0
+  |   Recoveries         : 0  (rollbacks=0, aborts=0)
+  |   Banker's denials   : 0  (requests delayed because unsafe)
+  |   Gear waits         : 38  (avg 32.1 ms blocked)
+  | Inv Audit  : expected_deducted=195 actual_deducted=195 negative_items=0 -> PASS (no race conditions)
+
+Demo finished.  Compare all modes on all workloads: ./tests/run_all.sh --quick

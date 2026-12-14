@@ -51,6 +51,9 @@ Config g_config = {
     .deadlock         = DL_AVOID,
     .total_forklifts  = 3,
     .total_docks      = 2,
+    .total_bins       = 4,
+    .recovery         = RECOVER_ROLLBACK,
+    .detect_ms        = 250,
     .grab_us          = 3000,
     .unit_us          = 2000,
     .pack_us          = 4000,
@@ -105,6 +108,9 @@ static void usage(void)
 "  --deadlock M      none | prevent | avoid | detect         (default avoid)\n"
 "  --forklifts N     forklifts the warehouse owns            (default 3)\n"
 "  --docks N         loading docks                           (default 2)\n"
+"  --bins N          staging bins                            (default 4)\n"
+"  --recovery R      detect mode victim: rollback | abort    (default rollback)\n"
+"  --detect-ms N     deadlock detector period in ms          (default 250)\n"
 "  --workloads DIR   folder holding store1.txt, store2.txt.. (default workloads)\n"
 "  --port N          TCP port                                (default 5050)\n"
 "  --unit-us N       microseconds to pick one unit           (default 2000)\n"
@@ -127,6 +133,9 @@ static void parse_args(int argc, char **argv)
         {"deadlock",  required_argument, 0, 'd'},
         {"forklifts", required_argument, 0, 'F'},
         {"docks",     required_argument, 0, 'D'},
+        {"bins",      required_argument, 0, 'B'},
+        {"recovery",  required_argument, 0, 'R'},
+        {"detect-ms", required_argument, 0, 'T'},
         {"workloads", required_argument, 0, 'W'},
         {"port",      required_argument, 0, 'p'},
         {"unit-us",   required_argument, 0, 'u'},
@@ -146,6 +155,13 @@ static void parse_args(int argc, char **argv)
         case 'f': g_config.frames      = atoi(optarg); break;
         case 'F': g_config.total_forklifts = atoi(optarg); break;
         case 'D': g_config.total_docks     = atoi(optarg); break;
+        case 'B': g_config.total_bins      = atoi(optarg); break;
+        case 'T': g_config.detect_ms       = atoi(optarg); break;
+        case 'R':
+            if      (!strcasecmp(optarg, "rollback")) g_config.recovery = RECOVER_ROLLBACK;
+            else if (!strcasecmp(optarg, "abort"))    g_config.recovery = RECOVER_ABORT;
+            else { usage(); exit(1); }
+            break;
         case 'p': g_config.port        = atoi(optarg); break;
         case 'u': g_config.unit_us     = atoi(optarg); break;
         case 'g': g_config.grab_us     = atoi(optarg); break;
@@ -210,9 +226,10 @@ static void append_summary_csv(double runtime)
                    "avg_wait_ms,avg_turnaround_ms,avg_response_ms,max_wait_ms,"
                    "avg_tat_express_ms,avg_tat_standard_ms,throughput_per_s,"
                    "cache_hits,cache_misses,hit_rate,deadlocks,recoveries,"
-                   "unsafe_denials,runtime_s\n");
+                   "unsafe_denials,runtime_s,rollbacks,aborts,avg_gear_wait_ms,"
+                   "workloads\n");
     fprintf(f, "%s,%d,%s,%d,%s,%d,%d,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,"
-               "%ld,%ld,%.3f,%ld,%ld,%ld,%.2f\n",
+               "%ld,%ld,%.3f,%ld,%ld,%ld,%.2f,%ld,%ld,%.1f,%s\n",
             sched_name(g_config.sched), g_config.quantum,
             cache_name(g_config.cache), g_config.frames,
             dl_name(g_config.deadlock), g_config.num_workers, s.orders,
@@ -220,7 +237,8 @@ static void append_summary_csv(double runtime)
             s.max_wait * 1000, s.avg_turnaround_express * 1000,
             s.avg_turnaround_standard * 1000, s.throughput,
             cs.hits, cs.misses, cs.hit_rate,
-            rs.deadlocks_detected, rs.recoveries, rs.unsafe_denials, runtime);
+            rs.deadlocks_detected, rs.recoveries, rs.unsafe_denials, runtime,
+            rs.rollbacks, rs.aborts, rs.avg_block_ms, g_config.workload_dir);
     fclose(f);
 }
 
@@ -357,8 +375,8 @@ int main(int argc, char **argv)
                 g_config.sched == SP_RR ? " (quantum shown below)" : "");
         if (g_config.sched == SP_RR) fprintf(out, "Quantum    : %d units\n", g_config.quantum);
         fprintf(out, "Cache      : %s with %d frames\n", cache_name(g_config.cache), g_config.frames);
-        fprintf(out, "Deadlock   : %s  (forklifts=%d, docks=%d)\n", dl_name(g_config.deadlock),
-                g_config.total_forklifts, g_config.total_docks);
+        fprintf(out, "Deadlock   : %s  (forklifts=%d, docks=%d, bins=%d)\n", dl_name(g_config.deadlock),
+                g_config.total_forklifts, g_config.total_docks, g_config.total_bins);
         fprintf(out, "Processes  : %d store(s), Threads: %d worker(s)\n", n_kids, g_config.num_workers);
         fprintf(out, "Runtime    : %.2f s%s\n", runtime, got_sigint ? "  (stopped by Ctrl-C)" : "");
         scheduler_report(out, k == 1 ? orders_path : NULL);

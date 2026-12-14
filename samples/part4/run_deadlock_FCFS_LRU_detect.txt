@@ -1,0 +1,83 @@
+
+*** DEADLOCK #1 DETECTED at t=0.25s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      2000   0,1,1         forklift     YES
+  W1      1000   1,0,1         dock         YES
+  W2      3000   1,0,0         bin          YES
+  W3      4000   0,1,1         forklift     YES
+  Wait-for edges:  W0->W1(F)  W0->W2(F)  W1->W0(D)  W1->W3(D)  W2->W0(B)  W2->W1(B)  W2->W3(B)  W3->W1(F)  W3->W2(F)
+  Cycle     : W0 -> W1 -> W0
+  Recovery  : victim W2 (order 3000, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+
+*** DEADLOCK #2 DETECTED at t=0.50s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      1005   1,0,0         bin          YES
+  W1      4002   0,1,1         forklift     YES
+  W2      3003   1,0,1         dock         YES
+  W3      2004   0,1,1         forklift     YES
+  Wait-for edges:  W0->W1(B)  W0->W2(B)  W0->W3(B)  W1->W0(F)  W1->W2(F)  W2->W1(D)  W2->W3(D)  W3->W0(F)  W3->W2(F)
+  Cycle     : W0 -> W1 -> W0
+  Recovery  : victim W0 (order 1005, cost 10) -> ROLLBACK (gear returned, order requeued)
+
+
+*** DEADLOCK #3 DETECTED at t=0.75s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      2008   0,1,0         bin          YES
+  W1      2007   0,1,1         forklift     YES
+  W2      1006   1,0,1         dock         YES
+  W3      3005   1,0,1         dock         YES
+  Wait-for edges:  W0->W1(B)  W0->W2(B)  W0->W3(B)  W1->W2(F)  W1->W3(F)  W2->W0(D)  W2->W1(D)  W3->W0(D)  W3->W1(D)
+  Cycle     : W0 -> W1 -> W2 -> W0
+  Recovery  : victim W1 (order 2007, cost 20) -> ROLLBACK (gear returned, order requeued)
+
+
+*** DEADLOCK #4 DETECTED at t=1.00s: 4 workers stuck in a circular wait ***
+  Available : F=0 D=0 B=0   (total F=2 D=2 B=3)
+  Worker  Order  Holds(F,D,B)  Waiting for  Stuck
+  W0      3009   1,0,1         dock         YES
+  W1      3008   1,0,1         dock         YES
+  W2      4007   0,1,1         forklift     YES
+  W3      4008   0,1,0         bin          YES
+  Wait-for edges:  W0->W2(D)  W0->W3(D)  W1->W2(D)  W1->W3(D)  W2->W0(F)  W2->W1(F)  W3->W0(B)  W3->W1(B)  W3->W2(B)
+  Cycle     : W0 -> W2 -> W0
+  Recovery  : victim W0 (order 3009, cost 20) -> ROLLBACK (gear returned, order requeued)
+
+
+================ RUN SUMMARY ================
+Scheduling : FCFS
+Cache      : LRU with 4 frames
+Deadlock   : detect  (forklifts=2, docks=2, bins=3)
+Processes  : 4 store(s), Threads: 4 worker(s)
+Runtime    : 1.04 s
+
+Scheduling results: 40 orders
+  Average wait       : 0.569 s (569.2 ms)
+  Average turnaround : 0.575 s (575.0 ms)
+  Average response   : 0.565 s (565.1 ms)
+  Maximum wait       : 0.994 s (994.3 ms)
+  Turnaround express/standard: 0.568 / 0.581 s
+  Throughput         : 38.690 orders/s
+
+Inventory page cache
+  Policy             : LRU
+  Frames             : 4
+  Accesses / hits    : 156 / 102
+  Misses / evictions : 54 / 50
+  Dirty writebacks   : 54
+  Hit rate           : 0.654 (65.4%)
+
+Deadlock management: mode=detect  (forklifts=2, docks=2, bins=3)
+  Deadlocks detected : 4
+  Recoveries         : 4  (rollbacks=4, aborts=0)
+  Banker's denials   : 0  (requests delayed because unsafe)
+  Gear waits         : 48  (avg 53.4 ms blocked)
+Workers    : 4 threads | bin_locks=ON | packing_stations=2
+Throughput : 40 orders completed, 195 units picked, 0 units backordered
+Inv Audit  : expected_deducted=195 actual_deducted=195 negative_items=0 -> PASS (no race conditions)
+=============================================
+Run folder: reports/run_2026-12-13_214109_FCFS_LRU_detect/  (summary.txt + orders.csv)
+Summary row added to results/summary.csv

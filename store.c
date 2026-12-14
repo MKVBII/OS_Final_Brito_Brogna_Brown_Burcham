@@ -17,7 +17,7 @@
  *   5. Says BYE, closes the connection, prints a short summary, exits.
  *
  * WORKLOAD FILE FORMAT (one order per line, '#' lines are comments)
- *   <delay_ms> <E|S> <forklifts> <docks> <dock_first> <item>:<qty> [<item>:<qty> ...]
+ *   <delay_ms> <E|S> <forklifts> <docks> <dock_first> [bins=N] <item>:<qty> [<item>:<qty> ...]
  *   Example:  15 E 1 1 0 3:4 17:2
  *     = wait 15 ms, then send an EXPRESS order needing 1 forklift + 1 dock,
  *       grabbing the forklift first, for 4 of item 3 and 2 of item 17.
@@ -87,9 +87,12 @@ int main(int argc, char **argv)
         o->dock_first = atoi(tok);
 
         // The rest of the words look like  item:qty
+        // (optional "bins=N" word = staging bins this order needs, Part 4)
         while ((tok = strtok_r(NULL, " \t\n", &save)) && o->n_items < MAX_ITEMS_PER_ORDER) {
             int item, qty;
-            if (sscanf(tok, "%d:%d", &item, &qty) == 2) {
+            if (sscanf(tok, "bins=%d", &qty) == 1) {
+                o->bins_needed = qty;
+            } else if (sscanf(tok, "%d:%d", &item, &qty) == 2) {
                 o->item_ids[o->n_items]   = item;
                 o->quantities[o->n_items] = qty;
                 o->n_items++;

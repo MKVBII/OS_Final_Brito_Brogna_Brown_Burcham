@@ -19,4 +19,4 @@ results/
 
 # OS and editor metadata
 .DS_Store
-.vscode/
+.vscode/tests/results/

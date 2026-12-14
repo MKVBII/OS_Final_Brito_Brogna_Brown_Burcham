@@ -59,6 +59,7 @@ static int validate_order(const Order *o)
     }
     if (o->forklifts_needed < 0 || o->forklifts_needed > g_config.total_forklifts) return 0;
     if (o->docks_needed     < 0 || o->docks_needed     > g_config.total_docks)     return 0;
+    if (o->bins_needed      < 0 || o->bins_needed      > g_config.total_bins)      return 0;
     if (o->priority != STANDARD && o->priority != EXPRESS) return 0;
     return 1;
 }
@@ -134,10 +135,10 @@ static void *reader_main(void *arg)
         o->total_units       = 0;
         for (int i = 0; i < o->n_items; i++) o->total_units += o->quantities[i];
 
-        log_event("SERVER", "received order %d from store %d (%s, %d units, needs %dF+%dD)",
+        log_event("SERVER", "received order %d from store %d (%s, %d units, needs %dF+%dD+%dB)",
                   o->order_id, o->store_id,
                   o->priority == EXPRESS ? "EXPRESS" : "standard",
-                  o->total_units, o->forklifts_needed, o->docks_needed);
+                  o->total_units, o->forklifts_needed, o->docks_needed, o->bins_needed);
 
         reply_on_conn(conn_id, MSG_ACK, o);    // "got it"
 
