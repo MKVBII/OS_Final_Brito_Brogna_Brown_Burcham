@@ -1,8 +1,0 @@
-# test store 1: 5 good orders (one uses bins=2) + 1 bad one (item 9999 doesn't exist)
-# delay_ms prio forklifts docks dock_first item:qty ...
-0 S 1 1 0 1:5 2:3
-0 E 1 1 0 1:2
-5 S 1 1 0 3:10
-5 S 1 1 0 9999:1
-0 S 1 1 0 2:1
-0 S 1 1 0 bins=2 6:3

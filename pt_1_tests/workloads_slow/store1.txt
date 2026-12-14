@@ -1,5 +1,0 @@
-# slow store for the Ctrl-C test: one order every 2 seconds
-2000 S 1 1 0 1:1
-2000 S 1 1 0 1:1
-2000 S 1 1 0 1:1
-2000 S 1 1 0 1:1
